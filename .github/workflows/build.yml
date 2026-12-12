@@ -2,26 +2,27 @@ name: Build Kyro APK
 on:
   push:
   workflow_dispatch:
-permissions:
-  contents: write
 jobs:
   build:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - run: unzip -q kyro_ultimate.zip -d project
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: 17
-      - run: yes | $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager --licenses > /dev/null || true
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: 8.9
-      - run: cd project/android && gradle assembleDebug --no-daemon
-      - run: cp project/android/app/build/outputs/apk/debug/app-debug.apk Kyro.apk
-      - uses: softprops/action-gh-release@v2
+      - name: Prepare project and hand model
+        run: |
+          if [ -f kyro_project.zip ]; then unzip -q kyro_project.zip -d proj; else mkdir proj; rsync -a --exclude=proj --exclude=.git ./ proj/; fi
+          mkdir -p proj/app/src/main/assets
+          curl -L -o proj/app/src/main/assets/hand_landmarker.task https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task
+      - name: Build
+        working-directory: proj
+        run: gradle assembleDebug --no-daemon
+      - uses: actions/upload-artifact@v4
         with:
-          tag_name: build-${{ github.run_number }}
-          name: Kyro build ${{ github.run_number }}
-          files: Kyro.apk
+          name: kyro-apk
+          path: proj/app/build/outputs/apk/debug/app-debug.apk
