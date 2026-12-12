@@ -14,9 +14,28 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: 8.9
-      - name: Prepare project and hand model
+      - name: Find the project
         run: |
-          if [ -f kyro_project.zip ]; then unzip -q kyro_project.zip -d proj; else mkdir proj; rsync -a --exclude=proj --exclude=.git ./ proj/; fi
+          rm -rf proj; mkdir proj
+          Z=""
+          for z in *.zip; do
+            [ -f "$z" ] || continue
+            if unzip -l "$z" | grep -q "settings.gradle"; then Z="$z"; fi
+            if unzip -l "$z" | grep -q "WakeService.kt"; then Z="$z"; break; fi
+          done
+          if [ -n "$Z" ]; then
+            echo "Using zip: $Z"
+            unzip -q "$Z" -d proj
+          else
+            D=$(dirname "$(find . -name settings.gradle -not -path './proj/*' | head -1)")
+            echo "Using folder: $D"
+            cp -r "$D"/. proj/
+          fi
+          if [ ! -f proj/settings.gradle ]; then
+            echo "No Gradle project found. Files in the repository:"
+            ls -R . | head -60
+            exit 1
+          fi
           mkdir -p proj/app/src/main/assets
           curl -L -o proj/app/src/main/assets/hand_landmarker.task https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task
       - name: Build
